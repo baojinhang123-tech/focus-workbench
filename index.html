@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus Workbench · 极简开发者效率工作台</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div>
+          <h1>Focus Workbench</h1>
+          <p class="subtitle">专注计时 · 任务管理 · 上下文 Token 估算</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="shortcut-hint" title="快捷键：Ctrl+K 新建任务 / Space 切换计时">
+          <kbd>Ctrl</kbd> + <kbd>K</kbd> 新建任务
+        </div>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换明暗主题" title="切换明暗主题">
+          <span class="theme-icon" aria-hidden="true">🌙</span>
+          <span class="theme-label">暗色</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="bento-grid">
+      <!-- 1. 专注计时器卡片 -->
+      <section class="card timer-card" aria-labelledby="timer-title">
+        <div class="card-header">
+          <h2 id="timer-title">专注计时器</h2>
+          <div class="mode-pills" role="tablist" aria-label="计时模式">
+            <button class="pill active" data-mode="focus" data-minutes="25" role="tab" aria-selected="true">专注 25m</button>
+            <button class="pill" data-mode="short" data-minutes="5" role="tab" aria-selected="false">短休 5m</button>
+            <button class="pill" data-mode="long" data-minutes="15" role="tab" aria-selected="false">长休 15m</button>
+          </div>
+        </div>
+
+        <div class="timer-display-wrap">
+          <svg class="timer-ring" viewBox="0 0 160 160" aria-hidden="true">
+            <circle class="ring-bg" cx="80" cy="80" r="70" />
+            <circle class="ring-progress" id="timer-ring-progress" cx="80" cy="80" r="70" />
+          </svg>
+          <div class="timer-text">
+            <div id="timer-clock" class="clock">25:00</div>
+            <div id="timer-status" class="status-text">准备就绪</div>
+          </div>
+        </div>
+
+        <div class="timer-controls">
+          <button id="timer-start-btn" class="primary-btn" type="button">开始专注</button>
+          <button id="timer-reset-btn" class="ghost-btn" type="button">重置</button>
+        </div>
+
+        <div class="timer-stats">
+          <div class="stat-item">
+            <span class="stat-label">今日完成</span>
+            <strong id="completed-pomodoros" class="stat-value">0</strong>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">累计专注</span>
+            <strong id="total-focus-minutes" class="stat-value">0 分钟</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 任务清单卡片 -->
+      <section class="card tasks-card" aria-labelledby="tasks-title">
+        <div class="card-header">
+          <h2 id="tasks-title">今日任务</h2>
+          <div class="filter-pills" role="tablist" aria-label="任务筛选">
+            <button class="pill active" data-filter="all" role="tab" aria-selected="true">全部</button>
+            <button class="pill" data-filter="active" role="tab" aria-selected="false">进行中</button>
+            <button class="pill" data-filter="done" role="tab" aria-selected="false">已完成</button>
+          </div>
+        </div>
+
+        <form id="task-form" class="task-form">
+          <input
+            id="task-input"
+            type="text"
+            placeholder="输入新任务，按 Enter 添加（Ctrl+K 快速聚焦）..."
+            autocomplete="off"
+            maxlength="120"
+            required
+          />
+          <select id="task-priority" aria-label="任务优先级">
+            <option value="normal">普通</option>
+            <option value="high">高优</option>
+            <option value="low">低优</option>
+          </select>
+          <button class="primary-btn" type="submit">添加</button>
+        </form>
+
+        <ul id="task-list" class="task-list" aria-live="polite"></ul>
+
+        <div class="tasks-footer">
+          <span id="tasks-summary" class="muted-text">0 项待办</span>
+          <button id="clear-done-btn" class="text-btn" type="button">清理已完成</button>
+        </div>
+      </section>
+
+      <!-- 3. 上下文 Token 估算器卡片 -->
+      <section class="card token-card" aria-labelledby="token-title">
+        <div class="card-header">
+          <h2 id="token-title">上下文 Token 估算</h2>
+          <select id="context-limit-select" class="compact-select" aria-label="上下文窗口上限">
+            <option value="128000">128K 窗口</option>
+            <option value="200000">200K 窗口</option>
+            <option value="1000000" selected>1M 窗口</option>
+          </select>
+        </div>
+
+        <textarea
+          id="token-textarea"
+          class="token-textarea"
+          placeholder="粘贴提示词、代码片段或对话内容，实时估算字符数与 Token 占用..."
+          rows="5"
+        ></textarea>
+
+        <div class="token-metrics">
+          <div class="metric-box">
+            <span class="stat-label">估算 Token</span>
+            <strong id="token-count" class="metric-value">0</strong>
+          </div>
+          <div class="metric-box">
+            <span class="stat-label">字符数</span>
+            <strong id="char-count" class="metric-value">0</strong>
+          </div>
+          <div class="metric-box">
+            <span class="stat-label">窗口占比</span>
+            <strong id="window-percent" class="metric-value">0.00%</strong>
+          </div>
+        </div>
+
+        <div class="progress-track" aria-hidden="true">
+          <div id="token-progress-bar" class="progress-fill"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
