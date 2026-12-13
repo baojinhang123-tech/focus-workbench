@@ -74,6 +74,27 @@ function renderTimer() {
   totalFocusMinutesEl.textContent = `${state.stats.totalFocusMinutes} 分钟`;
 }
 
+function playChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(660, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.18);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.45);
+  } catch {
+    // 忽略浏览器音频策略限制
+  }
+}
+
 function stopTimer() {
   if (state.timerId) {
     clearInterval(state.timerId);
@@ -102,6 +123,7 @@ function startTimer() {
     }
 
     stopTimer();
+    playChime();
     if (state.mode === 'focus') {
       state.stats.completedPomodoros += 1;
       state.stats.totalFocusMinutes += Math.round(state.durationSec / 60);
@@ -173,6 +195,31 @@ function renderTasks() {
     const span = document.createElement('span');
     span.className = 'task-title';
     span.textContent = task.title;
+    span.title = '双击编辑任务';
+    span.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'task-edit-input';
+      input.value = task.title;
+      input.maxLength = 120;
+      const commit = () => {
+        const next = input.value.trim();
+        if (next) {
+          task.title = next;
+          saveJson(STORAGE_KEYS.tasks, state.tasks);
+        }
+        renderTasks();
+      };
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') commit();
+        if (ev.key === 'Escape') renderTasks();
+      });
+      left.replaceChild(input, span);
+      input.focus();
+      input.select();
+    });
 
     left.append(checkbox, span);
 
@@ -225,6 +272,26 @@ clearDoneBtn.addEventListener('click', () => {
   renderTasks();
 });
 
+const exportMdBtn = document.getElementById('export-md-btn');
+exportMdBtn.addEventListener('click', () => {
+  const lines = [
+    `# Focus Workbench 今日记录`,
+    ``,
+    `- 完成专注轮次：${state.stats.completedPomodoros}`,
+    `- 累计专注时长：${state.stats.totalFocusMinutes} 分钟`,
+    ``,
+    `## 任务清单`,
+    ...state.tasks.map((t) => `- [${t.done ? 'x' : ' '}] ${t.title} (${t.priority})`),
+  ];
+  const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `focus-workbench-${new Date().toISOString().slice(0, 10)}.md`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
 document.querySelectorAll('.filter-pills .pill').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.filter-pills .pill').forEach((b) => {
@@ -274,6 +341,11 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
     taskInput.focus();
+    return;
+  }
+  if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(document.activeElement?.tagName)) {
+    e.preventDefault();
+    startTimer();
   }
 });
 
